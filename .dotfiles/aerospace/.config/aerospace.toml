@@ -230,3 +230,8 @@ run = "move-node-to-workspace B"
 # Windows will automatically tile together when opened in the same workspace
 # Use alt-shift-# to manually move windows between workspaces if needed
 # Use alt-w and alt-q to cycle focus between windows in current workspac
+
+# Zen Browser sometimes gets detected as floating; force it to tile
+[[on-window-detected]]
+if.app-id = 'app.zen-browser.zen'
+run = 'layout tiling'
