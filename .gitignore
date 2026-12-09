@@ -1,1 +1,5 @@
 .DS_Store
+
+# Claude app: synced built-in skills and trash
+skills/synced/
+skills/.trash/
