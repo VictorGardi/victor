@@ -1,11 +1,20 @@
 ---
 name: grill-adr
-description: Outcome-first grilling that settles the decisions behind a change, big or small. A short interview with the user about the outcome, then an agent-vs-agent interview backed by research, escalating only the questions that need the user. Ends with a Q&A table, what the decisions mean for the end user, advice on to-spec vs implementing right away, and draft ADRs only for decisions that pass the ADR tests. Use instead of grill-with-docs when the user wants to settle decisions, not implementation details.
+description: Outcome-first grilling that settles the decisions behind a change, big or small. A short interview with the user about the outcome, then an agent-vs-agent interview backed by research, escalating only the questions that need the user. Pushes for the smallest solution that works, and a fresh agent reviews the plan sketch for over-building and technical debt before output. Ends with a Q&A table, what the decisions mean for the end user, advice on to-spec vs implementing right away, and draft ADRs only for decisions that pass the ADR tests. Use instead of grill-with-docs when the user wants to settle decisions, not implementation details.
 ---
 
 Settle the decisions behind a change, at the altitude where they make sense. The user cares about the outcome and that it works as expected. They do not care about function names or technical detail.
 
 An ADR is one possible result, not the goal. Many changes settle their decisions without needing one, and zero ADRs is a normal outcome.
+
+## Smallest solution that works
+
+Aim for the smallest, simplest solution that meets the outcome brief, not the most complete one.
+
+- In every question, one option is the **smallest thing that works**: reuse what exists, add nothing new, solve only the stated outcome. Recommend it unless the evidence shows it misses part of the brief. If you recommend something bigger, name the brief item that forces it.
+- A future need nobody has asked for is not a reason. Drop decisions that only matter for a hypothetical later.
+- Count the cost of every new moving part: a new dependency, service, abstraction, config option, data store or second way to do the same thing. Each one has to earn its place against the brief.
+- Prefer reversible over clever. Two-way doors are cheap to get wrong.
 
 Call the Skill tool for "domain-modeling" before you start, and follow it for `GLOSSARY.md` and ADR formats. Use glossary terms in every question.
 
@@ -51,7 +60,7 @@ Write the outcome brief, the research and a running **decision log** to `.scratc
 
 ## Phase 3: Agent-vs-agent interview
 
-Small with two open decisions or fewer: you may skip the respondent and put the decisions to the user directly, each with background, options and your recommendation. Still run the checker at the end.
+Small with two open decisions or fewer: you may skip the respondent and put the decisions to the user directly, each with background, options and your recommendation. Still write the plan sketch and run the reviewer and checker at the end.
 
 Otherwise you are the **interviewer**. Each round, spawn a **fresh, stateless respondent** sub-agent and give it the outcome brief, the research, the decision log so far, and this round's questions. Statelessness means it re-reads the log each time instead of depending on remembered context. The respondent's instructions:
 
@@ -59,6 +68,7 @@ Otherwise you are the **interviewer**. Each round, spawn a **fresh, stateless re
 - Tag every answer `decided` (an ADR or the user already settled it), `inferred` (reasoned from evidence, state it) or `needs-human`.
 - Never agree just because the interviewer suggests an answer. Say what the evidence supports, or say `needs-human`.
 - Give the strongest alternative and what it would do to the outcome.
+- Say whether the smallest option would meet the brief. If you favour something bigger, name the brief item that forces it.
 - You cannot reach the user; return findings, never ask.
 
 Each question you write has plain-words background, 2–4 options with what each does to the outcome, and your recommendation.
@@ -74,7 +84,29 @@ Interviewer rules:
 - Do not escalate everything else. The user should see few questions.
 - Soft cap on ADRs: if more than about three decisions clear the ADR bar, say so; the scope is probably too big and should be split.
 
-After the last round, spawn a fresh **checker** sub-agent. It reads the outcome brief and the decisions and returns, point by point, whether each "how we'll know it works" item is still met, `ok` or `blocking`. Outcome only, never technical choices. Fix or escalate blocking points before phase 4.
+### Plan sketch
+
+After the last round, write a **plan sketch** to the scratch folder (or in chat for short small work): half a page at most. What changes, in a few bullets at the level of areas and moving parts (no file names or signatures); what gets reused; what is new; what is deliberately left out. It is the overall shape of the solution given all decisions, not a spec.
+
+### Simplicity review
+
+Spawn a fresh **reviewer** sub-agent that has not seen the interview. Give it the outcome brief, the decision log and the plan sketch, and point it at the affected code. Its instructions:
+
+- Find the smallest, simplest solution that still meets every item in the brief, and compare it with the sketch.
+- Flag, each with what to cut or swap and what that does to the outcome:
+  - **over-building**: anything no brief item needs
+  - **new moving parts** where something existing would do
+  - **technical debt** the plan adds: shortcuts that will need undoing, duplication, a second way to do the same thing, a special case that will spread
+  - **decisions that block a simpler path** later
+- Tag each finding `cut`, `simplify` or `keep, but note`. Never propose new scope.
+- If the sketch is already minimal, say so in one line. Do not invent findings.
+- You cannot reach the user; return findings, never ask.
+
+Then go through the findings. Apply a `cut` or `simplify` yourself when it changes no decision the user made and no user-visible behaviour, and log it. Escalate the rest with AskUserQuestion like any other escalation. Update the sketch and the decision log.
+
+### Checker
+
+Last, spawn a fresh **checker** sub-agent. It reads the outcome brief, the decisions and the final sketch and returns, point by point, whether each "how we'll know it works" item is still met, `ok` or `blocking`. Outcome only, never technical choices. This also catches a simplification that cut too deep. Fix or escalate blocking points before phase 4.
 
 ## Phase 4: Output
 
@@ -89,9 +121,11 @@ Present all of this in chat:
 
    `Decided by` is `user`, `respondent: decided`, `respondent: inferred` or `research`. `ADR?` is `yes` or `no`. Mark `inferred` rows with ⚠️ so the user can spot and challenge them. Then ask with AskUserQuestion which rows to reopen, in pages of up to three rows plus "None on this page". For each reopened row, put it to the user with the options, update the table and any affected ADR draft, and ask again until no veto.
 
-3. **What this means.** A short summary in plain language, from the end user's side: what they can now do or will notice, what gets harder or is ruled out, and what happens in the cases that could surprise them. No code terms.
+3. **Plan sketch and simplicity review.** The final sketch, then in a few lines what the reviewer cut or simplified, what you kept against its advice and why, and any debt you accepted on purpose.
 
-4. **Next step.** Recommend one, with the signals that led to it:
+4. **What this means.** A short summary in plain language, from the end user's side: what they can now do or will notice, what gets harder or is ruled out, and what happens in the cases that could surprise them. No code terms.
+
+5. **Next step.** Recommend one, with the signals that led to it:
    - **Implement right away** if it fits one vertical slice, touches few areas, has no one-way doors left open, and needs at most one ADR. This is the usual result for small work.
    - **Run to-spec first** if it spans several slices, produced several ADRs, has remaining risk, or needs an agreed test seam.
 
